@@ -1,0 +1,6 @@
+{
+  "name": "PulsePlay",
+  "description": "แอปฟังเพลง บีทโลไฟ และเสียงบรรยากาศพร้อมมิกเซอร์และตัวแสดงคลื่นเสียงแบบเรียลไทม์",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
