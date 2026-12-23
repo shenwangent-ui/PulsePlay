@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.graphics.BitmapFactory
+import android.graphics.drawable.Icon
 import android.media.MediaMetadata
 import android.media.session.MediaSession
 import android.media.session.PlaybackState as PlatformPlaybackState
@@ -178,25 +179,28 @@ class PulsePlaybackService : Service() {
         )
 
         val prevAction = Notification.Action.Builder(
-            android.R.drawable.ic_media_previous,
+            Icon.createWithResource(this, android.R.drawable.ic_media_previous),
             getString(R.string.cd_previous),
             serviceActionIntent(ACTION_PREV, 1)
         ).build()
 
         val playPauseAction = Notification.Action.Builder(
-            if (state.isPlaying) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play,
+            Icon.createWithResource(
+                this,
+                if (state.isPlaying) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play
+            ),
             getString(if (state.isPlaying) R.string.cd_pause else R.string.cd_play),
             serviceActionIntent(ACTION_PLAY_PAUSE, 2)
         ).build()
 
         val nextAction = Notification.Action.Builder(
-            android.R.drawable.ic_media_next,
+            Icon.createWithResource(this, android.R.drawable.ic_media_next),
             getString(R.string.cd_next),
             serviceActionIntent(ACTION_NEXT, 3)
         ).build()
 
         val stopAction = Notification.Action.Builder(
-            android.R.drawable.ic_menu_close_clear_cancel,
+            Icon.createWithResource(this, android.R.drawable.ic_menu_close_clear_cancel),
             getString(R.string.cd_close),
             serviceActionIntent(ACTION_STOP, 4)
         ).build()

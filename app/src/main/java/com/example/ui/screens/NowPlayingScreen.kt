@@ -519,7 +519,7 @@ fun NowPlayingScreen(
                     items(uiState.queue, key = { it.id }) { qTrack ->
                         TrackRowItem(
                             track = qTrack,
-                            isCurrent = qTrack.id == uiState.currentTrack?.id,
+                            isCurrent = qTrack.id == track.id,
                             isPlaying = uiState.isPlaying,
                             isLiked = qTrack.id in uiState.likedTrackIds,
                             onPlayClick = { onPlayFromQueue(qTrack) },

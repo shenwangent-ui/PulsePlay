@@ -26,6 +26,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ShowChart
+import androidx.compose.material.icons.automirrored.rounded.VolumeDown
+import androidx.compose.material.icons.automirrored.rounded.VolumeMute
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -39,11 +43,7 @@ import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Piano
 import androidx.compose.material.icons.rounded.SelfImprovement
 import androidx.compose.material.icons.rounded.Shield
-import androidx.compose.material.icons.rounded.ShowChart
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.rounded.VolumeDown
-import androidx.compose.material.icons.rounded.VolumeMute
-import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material.icons.rounded.Waves
 import androidx.compose.material3.Button
@@ -528,9 +528,9 @@ private fun ComfortLevelCard(
     onClick: () -> Unit
 ) {
     val icon = when (comfort) {
-        VolumeComfortLevel.EAR_SAFE_SOFT -> Icons.Rounded.VolumeMute
-        VolumeComfortLevel.RELAXED_NORMAL -> Icons.Rounded.VolumeDown
-        VolumeComfortLevel.FOCUSED_CLEAR -> Icons.Rounded.VolumeUp
+        VolumeComfortLevel.EAR_SAFE_SOFT -> Icons.AutoMirrored.Rounded.VolumeMute
+        VolumeComfortLevel.RELAXED_NORMAL -> Icons.AutoMirrored.Rounded.VolumeDown
+        VolumeComfortLevel.FOCUSED_CLEAR -> Icons.AutoMirrored.Rounded.VolumeUp
     }
     val pct = (comfort.masterGain * 100).roundToInt()
 
@@ -615,7 +615,7 @@ private fun ComfortLevelCard(
 }
 
 private fun workFocusIcon(work: WorkFocusType): ImageVector = when (work) {
-    WorkFocusType.TRADING -> Icons.Rounded.ShowChart
+    WorkFocusType.TRADING -> Icons.AutoMirrored.Rounded.ShowChart
     WorkFocusType.DEEP_WORK -> Icons.Rounded.LaptopMac
     WorkFocusType.CREATIVE -> Icons.Rounded.Lightbulb
     WorkFocusType.RELAX_REST -> Icons.Rounded.SelfImprovement
