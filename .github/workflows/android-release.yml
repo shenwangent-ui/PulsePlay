@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   build:
-    name: Test & Build Signed Release
+    name: Test & Build Android App
     runs-on: ubuntu-latest
 
     steps:
@@ -36,7 +36,7 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Prepare gradlew and debug keystore for unit tests
+      - name: Prepare gradlew and debug keystore
         run: |
           chmod +x gradlew
           if [ -f debug.keystore.base64 ] && [ ! -f debug.keystore ]; then
@@ -46,54 +46,90 @@ jobs:
       - name: Run unit tests
         run: ./gradlew :app:testDebugUnitTest --no-daemon
 
-      - name: Decode Store release keystore
+      - name: Resolve Store signing secrets
+        id: signing
         env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          K1: ${{ secrets.KEYSTORE_BASE64 }}
+          K2: ${{ secrets.SIGNING_KEY }}
+          K3: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
+          K4: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          SP1: ${{ secrets.STORE_PASSWORD }}
+          SP2: ${{ secrets.KEYSTORE_PASSWORD }}
+          SP3: ${{ secrets.KEY_STORE_PASSWORD }}
+          SP4: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          KP1: ${{ secrets.KEY_PASSWORD }}
+          KP2: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: |
-          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$STORE_PASSWORD" ] || [ -z "$KEY_PASSWORD" ]; then
-            echo "::error::Please add KEYSTORE_BASE64, STORE_PASSWORD, and KEY_PASSWORD to GitHub Repository Secrets."
-            exit 1
+          KEY_B64="${K1:-${K2:-${K3:-$K4}}}"
+          STORE_PW="${SP1:-${SP2:-${SP3:-$SP4}}}"
+          KEY_PW="${KP1:-${KP2:-$STORE_PW}}"
+
+          if [ -n "$KEY_B64" ] && [ -n "$STORE_PW" ] && [ -n "$KEY_PW" ]; then
+            echo "$KEY_B64" | tr -d '\r\n ' | base64 --decode > "${{ runner.temp }}/my-upload-key.jks"
+            echo "has_store_key=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_store_key=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Store keystore secrets (KEYSTORE_BASE64 / STORE_PASSWORD / KEY_PASSWORD) not found yet. Building installable preview APK instead."
           fi
-          echo "$KEYSTORE_BASE64" | base64 --decode > "${{ runner.temp }}/my-upload-key.jks"
 
-      - name: Build signed Release AAB and APK
+      - name: Build Store-signed Release AAB & APK
+        if: steps.signing.outputs.has_store_key == 'true'
         env:
-          KEYSTORE_PATH: ${{ runner.temp }}/my-upload-key.jks
-          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: ./gradlew :app:bundleRelease :app:assembleRelease --no-daemon
+          SP1: ${{ secrets.STORE_PASSWORD }}
+          SP2: ${{ secrets.KEYSTORE_PASSWORD }}
+          SP3: ${{ secrets.KEY_STORE_PASSWORD }}
+          SP4: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          KP1: ${{ secrets.KEY_PASSWORD }}
+          KP2: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          export KEYSTORE_PATH="${{ runner.temp }}/my-upload-key.jks"
+          export STORE_PASSWORD="${SP1:-${SP2:-${SP3:-$SP4}}}"
+          export KEY_PASSWORD="${KP1:-${KP2:-$STORE_PASSWORD}}"
+          ./gradlew :app:bundleRelease :app:assembleRelease --no-daemon
 
-      - name: Prepare direct APK and AAB files
+      - name: Build installable APK (fallback when Store secrets not configured)
+        if: steps.signing.outputs.has_store_key != 'true'
+        run: ./gradlew :app:assembleDebug --no-daemon
+
+      - name: Prepare direct APK / AAB files (no ZIP)
         run: |
           mkdir -p release-files
-          APK_SRC=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
-          AAB_SRC=$(find app/build/outputs/bundle/release -name "*.aab" | head -n 1)
-          cp "$APK_SRC" "release-files/PulsePlay-v1.0-release.apk"
-          cp "$AAB_SRC" "release-files/PulsePlay-v1.0-release.aab"
+          if [ "${{ steps.signing.outputs.has_store_key }}" = "true" ]; then
+            APK_SRC=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
+            AAB_SRC=$(find app/build/outputs/bundle/release -name "*.aab" | head -n 1)
+            cp "$APK_SRC" "release-files/PulsePlay-v1.0-release.apk"
+            cp "$AAB_SRC" "release-files/PulsePlay-v1.0-release.aab"
+          else
+            APK_SRC=$(find app/build/outputs/apk/debug -name "*.apk" | head -n 1)
+            cp "$APK_SRC" "release-files/PulsePlay-v1.0-preview.apk"
+          fi
           ls -lh release-files/
 
-      - name: Publish direct APK & AAB download (no ZIP)
+      - name: Publish direct APK & AAB download on GitHub Release (no ZIP)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="v1.0-build.${{ github.run_number }}"
+          FILES=(release-files/*)
+
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" release-files/PulsePlay-v1.0-release.apk release-files/PulsePlay-v1.0-release.aab --clobber
+            gh release upload "$TAG" "${FILES[@]}" --clobber
           else
-            gh release create "$TAG" \
-              release-files/PulsePlay-v1.0-release.apk \
-              release-files/PulsePlay-v1.0-release.aab \
+            gh release create "$TAG" "${FILES[@]}" \
+              --target "${{ github.sha }}" \
               --title "PulsePlay v1.0 (Build #${{ github.run_number }})" \
-              --notes "Signed Android Release APK and Google Play AAB (build #${{ github.run_number }})."
+              --notes "Direct Android build files (no ZIP) from GitHub Actions build #${{ github.run_number }}."
           fi
 
-          APK_URL="https://github.com/${{ github.repository }}/releases/download/${TAG}/PulsePlay-v1.0-release.apk"
-          AAB_URL="https://github.com/${{ github.repository }}/releases/download/${TAG}/PulsePlay-v1.0-release.aab"
-
           {
-            echo "## PulsePlay Signed Release Files (Direct Download - No ZIP)"
-            echo "- **Android APK (Install Directly):** [$APK_URL]($APK_URL)"
-            echo "- **Android App Bundle (.aab for Play Store):** [$AAB_URL]($AAB_URL)"
+            echo "## PulsePlay Direct Download (No ZIP)"
+            for f in "${FILES[@]}"; do
+              fname=$(basename "$f")
+              url="https://github.com/${{ github.repository }}/releases/download/${TAG}/${fname}"
+              echo "- **${fname}:** [$url]($url)"
+            done
+            if [ "${{ steps.signing.outputs.has_store_key }}" != "true" ]; then
+              echo ""
+              echo "> **Note:** Built preview APK because Repository Secrets (\`KEYSTORE_BASE64\`, \`STORE_PASSWORD\`, \`KEY_PASSWORD\`) are not configured on this repository yet. Add those 3 Secrets to also generate the Store-signed \`PulsePlay-v1.0-release.aab\` and \`PulsePlay-v1.0-release.apk\`."
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
